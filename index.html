@@ -330,6 +330,8 @@ function match(ptr,heard,words){
     if(ptr+1<words.length&&same(h,words[ptr]+words[ptr+1])){ptr+=2;miss=0;continue}
     // one expected word heard as two
     if(k+1<heard.length&&same(h+heard[k+1],words[ptr])){ptr++;k++;miss=0;continue}
+    // recognizer dropped a short expected word
+    if(ptr+1<words.length&&words[ptr].length<=3&&same(h,words[ptr+1])){ptr+=2;miss=0;continue}
     // extra filler word from recognizer: allow one
     if(k+1<heard.length&&same(heard[k+1],words[ptr])&&miss===0){miss=1;continue}
     return {ptr,bad:true,k}}
@@ -416,21 +418,34 @@ fetch('mushaf.json').then(r=>r.json()).then(d=>{PG=d.pg;SN=d.sn;MP=d.p;
   $('go').disabled=false;$('go').textContent='ابدأ الورد';render()}).catch(()=>{$('go').textContent='تعذّر تحميل المصحف، حدّث الصفحة'});
 /* Web Speech (Safari/Chrome outside Claude) */
 function webSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  let rec=null,on=false,want=false,P=[],F=[],ST=[];const emit=(a,x)=>a.forEach(f=>f(x));
-  const mk=()=>{rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;
-    rec.onresult=e=>{let part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)emit(F,{text:' '+r[0].transcript});else part+=r[0].transcript}emit(P,{text:part})};
+  let rec=null,on=false,want=false,FULL=[],ST=[];const emit=(a,x)=>a.forEach(f=>f(x));
+  const mk=()=>{rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+    rec.onresult=e=>{const parts=[];for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript.trim();if(!t)continue;
+        // iOS Safari repeats the whole transcript in each new result: keep the longest form
+        const last=parts[parts.length-1];if(last&&t.startsWith(last))parts[parts.length-1]=t;else if(!(last&&last.startsWith(t)))parts.push(t)}
+      emit(FULL,{text:parts.join(' ')})};
     rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;emit(ST,{state:'idle',reason:'not_granted'})}};
-    rec.onend=()=>{if(want){try{rec.start();return}catch(e){}}on=false;emit(ST,{state:'idle',reason:'stopped'})};};
-  return{start(){want=true;if(!rec)mk();try{rec.start();on=true;emit(ST,{state:'listening'});return Promise.resolve()}catch(e){return Promise.reject({code:'upstream_error'})}},
+    rec.onend=()=>{on=false;if(want){emit(ST,{state:'restart'});try{rec.start();on=true;return}catch(e){}}emit(ST,{state:'idle',reason:want?'upstream_error':'stopped'});want=false};};
+  return{web:1,start(){want=true;if(!rec)mk();try{rec.start();on=true;emit(ST,{state:'listening'});return Promise.resolve()}catch(e){return Promise.reject({code:'upstream_error'})}},
     stop(){want=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()},active(){return on},
-    onPartial(f){P.push(f)},onFinal(f){F.push(f)},onState(f){ST.push(f)}}}
+    onFull(f){FULL.push(f)},onPartial(){},onFinal(){},onState(f){ST.push(f)}}}
+function vFull(text){if(!V||V.err||!R||!R.words)return;
+  const heard=vHeard(text);const r=match(V.base,heard,R.words);
+  const tail=esc(heard.slice(-4).join(' '));
+  if(r.bad&&r.k<heard.length-1){V.ptr=r.ptr;V.err=true;DIC.stop();
+    const g=document.querySelector('#mus .wd[data-i="'+V.ptr+'"]');if(g){S.mist[g.dataset.g]=1;document.querySelectorAll('#mus [data-g="'+g.dataset.g+'"]').forEach(x=>x.classList.add('x'));save()}
+    $('vMsg').innerHTML='توقف، فيه خطأ هنا. الكلمة الصحيحة: <b>'+esc(R.rawNext(V.ptr))+'</b><span class="heard">سمعتك تقول: '+esc(heard.slice(Math.max(0,r.k-1),r.k+2).join(' '))+'</span>';
+    $('vGo').classList.remove('hide');vPaint();return}
+  V.ptr=r.ptr;vPaint();
+  if(V.ptr>=R.words.length){DIC.stop();$('vMsg').textContent='ما شاء الله، سمّعت الورد كامل.';$('vGo').classList.add('hide')}
+  else $('vMsg').innerHTML='أسمعك… صحيح حتى الآن ('+AR(V.ptr)+' من '+AR(R.words.length)+' كلمة)<span class="heard">'+tail+'</span>'}
 /* boot */
 S=Object.assign({},DEF,load()||{});
 render();
 if(!S.juz.length)setTimeout(openSet,300);
 (async()=>{
   try{const d=await claude.use('downloads');dl=d||null}catch(e){}
-  try{DIC=(window.claude&&await claude.use('dictation'))||webSpeech();if(DIC){DIC.onPartial(({text})=>vOn(text,false));DIC.onFinal(({text})=>vOn(text,true));DIC.onState(({state,reason})=>{$('rMic').classList.toggle('mic',state==='listening');if(state==='idle'&&V&&!V.err&&V.ptr<(R&&R.words?R.words.length:0)){$('vMsg').textContent=reason==='hidden'?'توقف الاستماع لأنك طلعت من الصفحة.':'توقف الاستماع.';$('vGo').classList.remove('hide')}})}}catch(e){}
+  try{DIC=(window.claude&&await claude.use('dictation'))||webSpeech();if(DIC&&DIC.web){DIC.onFull(({text})=>vFull(text));DIC.onState(({state})=>{if(state==='restart'&&V&&!V.err)V.base=V.ptr})}if(DIC){DIC.onPartial(({text})=>vOn(text,false));DIC.onFinal(({text})=>vOn(text,true));DIC.onState(({state,reason})=>{$('rMic').classList.toggle('mic',state==='listening');if(state==='idle'&&V&&!V.err&&V.ptr<(R&&R.words?R.words.length:0)){$('vMsg').textContent=reason==='hidden'?'توقف الاستماع لأنك طلعت من الصفحة.':'توقف الاستماع.';$('vGo').classList.remove('hide')}})}}catch(e){}
   try{
     const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)throw 0;
     const id=await user.id();const doc=db.doc('data/users/'+id+'/plan/state');
