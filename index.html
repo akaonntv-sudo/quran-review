@@ -356,7 +356,7 @@ function openReader(from,to,weak,mode){
           return `<span class="${cl}" data-g="${g}">${ch}</span>`}).join(' ')+'</div>'}
       h+='</div></div>'}
     $('mus').innerHTML=h;fit();
-    if(R.autoplay){R.autoplay=0;$('rPlay').click()}
+    if(AU&&!AU.paused&&AG)aMark(AG);
     loadWords().then(W=>{if(!R||R.from!==from)return;R.words=[];R.raw=[];for(let p=from;p<=to;p++){const ws=W[p-1].split(' ');R.raw.push(...ws);R.words.push(...ws.map(norm))}R.rawNext=i=>R.raw.slice(i,i+2).join(' ')}).catch(()=>{});
   }).catch(()=>{$('mus').innerHTML='<p class="ld">تعذّر تحميل خط المصحف. تأكد من الاتصال وحاول مرة ثانية.</p>'});
   $('rRate').classList.toggle('hide',!!weak||mode==='new');$('rWeak').classList.toggle('hide',!weak);$('rNew').classList.toggle('hide',mode!=='new');$('rPlay').classList.toggle('hide',!AUDIO);
@@ -518,16 +518,16 @@ $('pB').addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(!b
   if(k==='aud'){aPlay([g]);return}
   popShow(k)});
 /* audio (site only) */
-let AU=null,AQ=[];
+let AU=null,AQ=[],AG=0;
 function aUrl(g){const [s,a]=gSA(g);return 'https://everyayah.com/data/'+S.rc+'/'+String(s).padStart(3,'0')+String(a).padStart(3,'0')+'.mp3'}
 function aMark(g){document.querySelectorAll('#mus .pl').forEach(x=>x.classList.remove('pl'));if(!g)return;const els=document.querySelectorAll('#mus [data-g="'+g+'"]');els.forEach(x=>x.classList.add('pl'));const f=els[0];if(f){const r=f.getBoundingClientRect();if(r.top<110||r.top>innerHeight-140)f.scrollIntoView({block:'center',behavior:'smooth'})}}
-function aStop(){if(AU){AU.pause();AU.onended=null}AQ=[];aMark(0);$('rPlay').textContent='استمع';$('rPlay').setAttribute('aria-pressed','false')}
-function aNext(){const g=AQ.shift();if(!g){aStop();return}aMark(g);AU.src=aUrl(g);AU.play().catch(()=>{toast('ما قدرت أشغّل الصوت');aStop()})}
+function aStop(){if(AU){AU.pause();AU.onended=null}AQ=[];AG=0;aMark(0);$('rPlay').textContent='استمع';$('rPlay').setAttribute('aria-pressed','false')}
+function aNext(){const g=AQ.shift();if(!g){aStop();return}AG=g;aMark(g);AU.src=aUrl(g);AU.play().catch(()=>{toast('ما قدرت أشغّل الصوت');aStop()})}
 function aPlay(gs){if(!AU)AU=new Audio();aStop();AQ=gs.slice();AU.onended=aNext;$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');aNext()}
 $('rPlay').onclick=()=>{if(AQ.length||(AU&&!AU.paused)){aStop();return}const gs=[...new Set([...document.querySelectorAll('#mus [data-g]')].map(x=>+x.dataset.g))];if(gs.length)aPlay(gs)};
 /* new memorization */
 if(AUDIO)$('lsGo').classList.remove('hide');
-$('lsGo').onclick=()=>{const c=chunk(S.pos);if(!c)return;if(!AU)AU=new Audio();AU.play().catch(()=>{});openReader(c.from,c.to);R.autoplay=1};
+$('lsGo').onclick=()=>{const c=chunk(S.pos);if(!c||!PG||!VC)return;openReader(c.from,c.to);const gs=[];for(let g=PG[c.from-1];g<=PG[c.to]-1;g++)gs.push(g);aPlay(gs)};
 $('newGo').onclick=()=>{const p=nextNew();if(p)openReader(p,p,null,'new')};
 $('nOk').onclick=()=>{const p=R.from,t=day();if(!S.newPages.includes(p))S.newPages.push(p);S.newLast=t;(S.log[t]=S.log[t]||[]).push({from:p,to:p,r:0,extra:1,nw:1});
   S.weak.push({from:p,to:p,r:2,lvl:0,due:day(addDays(new Date(),1)),nw:1});save();closeReader();toast('بارك الله فيك، بترجع لك بكرة للتثبيت')};
