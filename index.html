@@ -433,8 +433,10 @@ function webSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecog
       if(e.error==='no-speech'||e.error==='aborted')return;
       info((m[e.error]||'صار خطأ في التعرف على الكلام')+' ('+e.error+')');
       if(e.error!=='network'){want=false}};
-    rec.onend=()=>{on=false;if(want){emit(ST,{state:'restart'});try{rec.start();on=true;return}catch(e){}}emit(ST,{state:'idle',reason:want?'upstream_error':'stopped'});want=false};};
-  return{web:1,start(){want=true;if(!rec)mk();try{rec.start();on=true;emit(ST,{state:'listening'});return Promise.resolve()}catch(e){return Promise.reject({code:'upstream_error'})}},
+    rec.onend=()=>{on=false;if(want){emit(ST,{state:'restart'});setTimeout(()=>{if(!want)return;try{mk();rec.start();on=true}catch(e){want=false;emit(ST,{state:'idle',reason:'upstream_error'})}},60);return}emit(ST,{state:'idle',reason:'stopped'})};
+    rec.onresult0=rec.onresult;rec.onresult=e=>{last=Date.now();rec.onresult0(e)};};
+  let last=0;setInterval(()=>{if(want&&on&&rec&&Date.now()-last>7000){last=Date.now();try{rec.stop()}catch(e){}}},1500);
+  return{web:1,start(){want=true;last=Date.now();mk();try{rec.start();on=true;emit(ST,{state:'listening'});return Promise.resolve()}catch(e){return Promise.reject({code:'upstream_error'})}},
     stop(){want=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()},active(){return on},
     onFull(f){FULL.push(f)},onPartial(){},onFinal(){},onState(f){ST.push(f)}}}
 function vFull(text){if(!V||V.err||!R||!R.words)return;
