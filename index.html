@@ -150,14 +150,14 @@ input[type=time],input[type=number]{font:inherit;font-size:16px;padding:8px 10px
 <p class="note" id="autoInfo" style="margin-top:4px"></p>
 <label style="display:block;margin-top:16px">أوقات التذكير</label>
 <div class="row" style="margin-top:6px"><input type="time" id="t1" value="05:30" aria-label="الوقت الأول"><input type="time" id="t2" value="" aria-label="الوقت الثاني (اختياري)"><span class="note">الثاني اختياري</span></div>
-<label style="display:block;margin-top:16px" for="oaKey">مفتاح التسميع بالصوت (Groq المجاني أو OpenAI)</label>
+<div class="hide"><label style="display:block;margin-top:16px" for="oaKey">مفتاح التسميع بالصوت (Groq المجاني أو OpenAI)</label>
 <input type="password" id="oaKey" autocomplete="off" placeholder="gsk_..." style="width:100%;margin-top:6px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px" dir="ltr">
-<p class="note" style="margin:4px 0 0">يُحفظ على جهازك فقط، ويُستخدم لإرسال صوتك لتحويله لنص. مفتاح Groq (يبدأ بـ gsk_) مجاني، ومفتاح OpenAI (يبدأ بـ sk-) مدفوع.</p>
+<p class="note" style="margin:4px 0 0">يُحفظ على جهازك فقط، ويُستخدم لإرسال صوتك لتحويله لنص. مفتاح Groq (يبدأ بـ gsk_) مجاني، ومفتاح OpenAI (يبدأ بـ sk-) مدفوع.</p></div>
 <div class="btns"><button class="b main" id="save" value="ok">حفظ وابدأ</button><button class="b" value="cancel" id="cancel">إلغاء</button></div>
 <p class="note">تغيير الأجزاء يبدأ دورة جديدة، وسجلّك السابق يبقى.</p>
 </form></dialog>
 <section class="reader hide" id="reader" aria-label="قراءة الورد">
-<div class="rbar"><div class="in"><button id="rBack">رجوع</button><b id="rTitle"></b><button id="rHide" aria-pressed="false">إخفاء</button><button id="rMic">سمّع بصوتك</button><button id="rSm" aria-label="تصغير الخط">أ-</button><button id="rLg" aria-label="تكبير الخط">أ+</button></div></div>
+<div class="rbar"><div class="in"><button id="rBack">رجوع</button><b id="rTitle"></b><button id="rHide" aria-pressed="false">إخفاء</button><button id="rMic" class="hide">سمّع بصوتك</button><button id="rSm" aria-label="تصغير الخط">أ-</button><button id="rLg" aria-label="تكبير الخط">أ+</button></div></div>
 <div class="rhint" id="rHint"></div>
 <div class="mus" id="mus"></div>
 <div class="vbar hide" id="vbar"><p id="vMsg"></p><textarea id="vIn" class="hide" rows="1" dir="rtl" placeholder="اضغط هنا ثم زر المايكروفون في الكيبورد" aria-label="نص التسميع"></textarea><button class="b main hide" id="vGo">كمّل التسميع</button><button class="b" id="vStop">إيقاف</button></div>
@@ -507,8 +507,7 @@ render();
 if(!S.juz.length)setTimeout(openSet,300);
 (async()=>{
   try{const d=await claude.use('downloads');dl=d||null}catch(e){}
-  try{DIC=(window.claude&&await claude.use('dictation'))||webSpeech();if(DIC&&DIC.web){DIC.onFull(({text})=>vFull(text));DIC.onState(e=>{if(e.state==='restart'&&V&&!V.err)V.base=V.ptr;if(e.state==='info'&&V&&!V.err)$('vMsg').textContent=e.text})}if(DIC){DIC.onPartial(({text})=>vOn(text,false));DIC.onFinal(({text})=>vOn(text,true));DIC.onState(({state,reason})=>{if(state==='listening'||state==='idle')$('rMic').classList.toggle('mic',state==='listening');if(state==='idle'&&V&&!V.err&&V.ptr<(R&&R.words?R.words.length:0)){$('vMsg').textContent=reason==='hidden'?'توقف الاستماع لأنك طلعت من الصفحة.':'توقف الاستماع.';$('vGo').classList.remove('hide')}})}}catch(e){}
-  try{
+    try{
     const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)throw 0;
     const id=await user.id();const doc=db.doc('data/users/'+id+'/plan/state');
     const t=setTimeout(()=>{$('syncNote').textContent=''},10000);
