@@ -173,7 +173,9 @@ select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line)
 <div class="row" id="nwRow" style="margin-top:6px"></div>
 <p class="note" style="margin:4px 0 0">الصفحة اللي تحفظها تدخل مع مراجعتك، وترجع لك للتثبيت بعد يوم ثم بعد أيام.</p>
 <div id="rcBox"><label style="display:block;margin-top:16px" for="rcSel">القارئ</label>
-<select id="rcSel" style="margin-top:6px;width:100%"><option value="Alafasy_128kbps">مشاري العفاسي</option><option value="Husary_128kbps">محمود خليل الحصري</option><option value="Minshawy_Murattal_128kbps">محمد صديق المنشاوي</option><option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد</option><option value="MaherAlMuaiqly128kbps">ماهر المعيقلي</option><option value="Abdurrahmaan_As-Sudais_192kbps">عبد الرحمن السديس</option></select></div>
+<select id="rcSel" style="margin-top:6px;width:100%"><option value="Alafasy_128kbps">مشاري العفاسي</option><option value="Husary_128kbps">محمود خليل الحصري</option><option value="Minshawy_Murattal_128kbps">محمد صديق المنشاوي</option><option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد</option><option value="MaherAlMuaiqly128kbps">ماهر المعيقلي</option><option value="Abdurrahmaan_As-Sudais_192kbps">عبد الرحمن السديس</option>
+<optgroup label="قراء من الكويت"><option value="mq:259:https://cdn.mp3quran.net/audio/ahmad-nufais/r1/">أحمد النفيس</option><option value="mq:202:https://cdn.mp3quran.net/audio/abdullah-kandari/r1/">عبدالله الكندري</option><option value="mq:105:https://cdn.mp3quran.net/audio/muhammad-barrak/r1/">محمد البراك</option><option value="md:https://fra1.digitaloceanspaces.com/media.midad.com/resources/ar/recitations/50374/461763/">بدر العلي</option></optgroup></select>
+<p class="note" style="margin:4px 0 0">قراء الكويت يقرؤون السورة كاملة، فالتطبيق يقفز لأول آية في وردك. بدر العلي يبدأ من أول السورة.</p></div>
 <label style="display:block;margin-top:16px">أوقات التذكير</label>
 <div class="row" style="margin-top:6px"><input type="time" id="t1" value="05:30" aria-label="الوقت الأول"><input type="time" id="t2" value="" aria-label="الوقت الثاني (اختياري)"><span class="note">الثاني اختياري</span></div>
 <div class="hide"><label style="display:block;margin-top:16px" for="oaKey">مفتاح التسميع بالصوت (Groq المجاني أو OpenAI)</label>
@@ -521,9 +523,27 @@ $('pB').addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(!b
 let AU=null,AQ=[],AG=0;
 function aUrl(g){const [s,a]=gSA(g);return 'https://everyayah.com/data/'+S.rc+'/'+String(s).padStart(3,'0')+String(a).padStart(3,'0')+'.mp3'}
 function aMark(g){document.querySelectorAll('#mus .pl').forEach(x=>x.classList.remove('pl'));if(!g)return;const els=document.querySelectorAll('#mus [data-g="'+g+'"]');els.forEach(x=>x.classList.add('pl'));const f=els[0];if(f){const r=f.getBoundingClientRect();if(r.top<110||r.top>innerHeight-140)f.scrollIntoView({block:'center',behavior:'smooth'})}}
-function aStop(){if(AU){AU.pause();AU.onended=null}AQ=[];AG=0;aMark(0);$('rPlay').textContent='استمع';$('rPlay').setAttribute('aria-pressed','false')}
+function aStop(){FS=null;if(AU){AU.pause();AU.onended=null;AU.ontimeupdate=null;AU.muted=false}AQ=[];AG=0;aMark(0);$('rPlay').textContent='استمع';$('rPlay').setAttribute('aria-pressed','false')}
 function aNext(){const g=AQ.shift();if(!g){aStop();return}AG=g;aMark(g);AU.src=aUrl(g);AU.play().catch(()=>{toast('ما قدرت أشغّل الصوت');aStop()})}
-function aPlay(gs){if(!AU)AU=new Audio();aStop();AQ=gs.slice();AU.onended=aNext;$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');aNext()}
+/* full-surah reciters (mp3quran with ayah timings, or plain surah files) */
+const isFull=()=>/^(mq|md):/.test(S.rc);
+function saToG(s,a){let g=0;for(let i=0;i<s-1;i++)g+=VC[i];return g+a}
+const TM={};
+function timing(id,s){const k=id+':'+s;return TM[k]||(TM[k]=fetch('https://mp3quran.net/api/v3/ayat_timing?surah='+s+'&read='+id).then(r=>r.json()).then(j=>{const m={};(Array.isArray(j)?j:[]).forEach(x=>{if(x.ayah>0)m[x.ayah]=[x.start_time/1000,x.end_time/1000]});return m}).catch(()=>{delete TM[k];return null}))}
+let FS=null;
+function fPlay(gs){if(!AU)AU=new Audio();aStop();
+  const segs=[];gs.forEach(g=>{const [s,a]=gSA(g);const l=segs[segs.length-1];if(l&&l.s===s)l.a2=a;else segs.push({s,a1:a,a2:a})});
+  const [kind,...rest]=S.rc.split(':');const id=kind==='mq'?rest[0]:null,base=kind==='mq'?rest.slice(1).join(':'):rest.join(':');
+  FS={segs,i:0,id,base};$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');AQ=[1];fSeg()}
+function fSeg(){const F=FS;if(!F)return;const sg=F.segs[F.i];if(!sg){aStop();return}
+  AU.src=F.base+String(sg.s).padStart(3,'0')+'.mp3';AU.muted=!!F.id;sg.tm=null;
+  AU.play().catch(()=>{toast('ما قدرت أشغّل الصوت');aStop()});
+  aMark(saToG(sg.s,sg.a1));AG=saToG(sg.s,sg.a1);
+  if(F.id)timing(F.id,sg.s).then(m=>{if(FS!==F)return;sg.tm=m;const st=m&&m[sg.a1];const go=()=>{if(st)AU.currentTime=st[0];AU.muted=false};if(AU.readyState>=1)go();else AU.addEventListener('loadedmetadata',go,{once:true})});
+  AU.ontimeupdate=()=>{if(FS!==F||!sg.tm)return;const t=AU.currentTime;for(let a=sg.a1;a<=sg.a2;a++){const x=sg.tm[a];if(x&&t>=x[0]&&t<x[1]){const g=saToG(sg.s,a);if(g!==AG){AG=g;aMark(g)}break}}
+    const e=sg.tm[sg.a2];if(e&&t>=e[1]-0.05){F.i++;fSeg()}};
+  AU.onended=()=>{if(FS!==F)return;F.i++;fSeg()}}
+function aPlay(gs){if(isFull()){if(gs.length===1&&!/^mq:/.test(S.rc)){toast('هذا القارئ يقرأ السورة كاملة من أولها')}fPlay(gs);return}if(!AU)AU=new Audio();aStop();AQ=gs.slice();AU.onended=aNext;$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');aNext()}
 $('rPlay').onclick=()=>{if(AQ.length||(AU&&!AU.paused)){aStop();return}const gs=[...new Set([...document.querySelectorAll('#mus [data-g]')].map(x=>+x.dataset.g))];if(gs.length)aPlay(gs)};
 /* new memorization */
 if(AUDIO)$('lsGo').classList.remove('hide');
