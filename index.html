@@ -150,6 +150,9 @@ input[type=time],input[type=number]{font:inherit;font-size:16px;padding:8px 10px
 <p class="note" id="autoInfo" style="margin-top:4px"></p>
 <label style="display:block;margin-top:16px">أوقات التذكير</label>
 <div class="row" style="margin-top:6px"><input type="time" id="t1" value="05:30" aria-label="الوقت الأول"><input type="time" id="t2" value="" aria-label="الوقت الثاني (اختياري)"><span class="note">الثاني اختياري</span></div>
+<label style="display:block;margin-top:16px" for="oaKey">مفتاح OpenAI للتسميع بالصوت</label>
+<input type="password" id="oaKey" autocomplete="off" placeholder="sk-..." style="width:100%;margin-top:6px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px" dir="ltr">
+<p class="note" style="margin:4px 0 0">يُحفظ على جهازك فقط، ويُستخدم لإرسال صوتك لخدمة OpenAI لتحويله لنص. التكلفة تقريباً ٠٫٠٢ ريال لكل دقيقة تسميع.</p>
 <div class="btns"><button class="b main" id="save" value="ok">حفظ وابدأ</button><button class="b" value="cancel" id="cancel">إلغاء</button></div>
 <p class="note">تغيير الأجزاء يبدأ دورة جديدة، وسجلّك السابق يبقى.</p>
 </form></dialog>
@@ -248,7 +251,7 @@ function rate(r){
 /* settings */
 let draft=null;
 function autoPer(n){return 3}
-function openSet(){draft={juz:[...S.juz],per:S.per,rev:S.rev};$('t1').value=S.t1||'';$('t2').value=S.t2||'';paintSet();$('set').showModal()}
+function openSet(){draft={juz:[...S.juz],per:S.per,rev:S.rev};$('t1').value=S.t1||'';$('oaKey').value=oaKey();$('t2').value=S.t2||'';paintSet();$('set').showModal()}
 function paintSet(){
   $('jgrid').innerHTML=Array.from({length:30},(_,i)=>`<button type="button" class="chip" data-j="${i+1}" aria-pressed="${draft.juz.includes(i+1)}">${AR(i+1)}</button>`).join('');
   const pages=draft.juz.flatMap(juzPages).length,per=autoPer(draft.juz.length);
@@ -264,7 +267,7 @@ $('setForm').addEventListener('click',e=>{const b=e.target.closest('button');if(
 });
 $('set').addEventListener('close',()=>{if($('set').returnValue!=='ok')return;
   const changed=draft.juz.slice().sort().join()!==S.juz.slice().sort().join()||draft.rev!==S.rev;
-  S.juz=draft.juz;S.per=autoPer(S.juz.length);S.rev=false;S.t1=$('t1').value;S.t2=$('t2').value;
+  S.juz=draft.juz;S.per=autoPer(S.juz.length);S.rev=false;S.t1=$('t1').value;S.t2=$('t2').value;try{localStorage.setItem('qrev_oa',$('oaKey').value.trim())}catch(e){}
   if(changed)S.pos=0;save();render();toast('تم حفظ الخطة')});
 $('openSet').onclick=openSet;
 
@@ -360,7 +363,7 @@ function vOn(text,final){if(!V||V.err||!R||!R.words)return;
   vPaint();
   if(V.ptr>=R.words.length){DIC.stop().catch(()=>{});$('vMsg').textContent='ما شاء الله، سمّعت الورد كامل.';$('vGo').classList.add('hide')}
   else if(!V.err)$('vMsg').textContent='أسمعك… صحيح حتى الآن ('+AR(V.ptr)+' من '+AR(R.words.length)+' كلمة)'}
-function vEnd(){$('vIn').classList.add('hide');$('vIn').value='';if(DIC&&DIC.active())DIC.stop().catch(()=>{});V=null;$('mus').classList.remove('vm');$('vbar').classList.add('hide');document.querySelectorAll('#mus .wd').forEach(e=>e.classList.remove('ok','cur','bad'))}
+function vEnd(){cStop();$('vIn').classList.add('hide');$('vIn').value='';if(DIC&&DIC.active())DIC.stop().catch(()=>{});V=null;$('mus').classList.remove('vm');$('vbar').classList.add('hide');document.querySelectorAll('#mus .wd').forEach(e=>e.classList.remove('ok','cur','bad'))}
 /* keyboard dictation (iPhone) */
 function kStart(){
   if(!R||!R.words){toast('لحظة، جاري تجهيز التسميع…');loadWords();return}
@@ -378,8 +381,56 @@ $('vIn').addEventListener('input',()=>{if(!V||V.err||!R||!R.words)return;
   V.ptr=r.ptr;vPaint();
   if(V.ptr>=R.words.length){$('vIn').blur();$('vMsg').textContent='ما شاء الله، سمّعت الورد كامل.'}
   else $('vMsg').textContent='صحيح حتى الآن ('+AR(V.ptr)+' من '+AR(R.words.length)+' كلمة). كمّل…'});
-$('rMic').onclick=()=>{if(!DIC){if(V&&V.err)V.ptr++;kStart();return}if(V&&!V.err&&DIC&&DIC.active())return;if(V&&V.err){V.ptr++;}vStart()};
-$('vGo').onclick=()=>{if(V&&V.err)V.ptr++;DIC?vStart():kStart()};
+/* cloud transcription mode (record + OpenAI) */
+function oaKey(){try{return localStorage.getItem('qrev_oa')||''}catch(e){return ''}}
+let C=null;
+function cStop(){if(!C)return;C.stopped=true;try{C.rec&&C.rec.state!=='inactive'&&C.rec.stop()}catch(e){}try{C.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{C.ctx.close()}catch(e){}clearInterval(C.iv);C=null;$('rMic').classList.remove('mic')}
+function cMime(){for(const m of ['audio/mp4','audio/webm;codecs=opus','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return ''}
+function cStart(){
+  if(!R||!R.words){toast('لحظة، جاري تجهيز التسميع…');loadWords();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('المتصفح ما يدعم التسجيل');return}
+  if(!V)V={ptr:0,base:0,err:false};V.err=false;
+  $('mus').classList.add('vm');$('vbar').classList.remove('hide');$('vGo').classList.add('hide');
+  $('vMsg').textContent='جاري تشغيل المايكروفون…';vPaint();
+  const AC=window.AudioContext||window.webkitAudioContext;const ctx=new AC();ctx.resume&&ctx.resume();
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(stream=>{
+    if(!V){stream.getTracks().forEach(t=>t.stop());return}
+    const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
+    const buf=new Float32Array(an.fftSize),mime=cMime();
+    C={stream,ctx,an,mime,q:Promise.resolve(),seq:0,stopped:false};
+    const startSeg=()=>{if(!C||C.stopped)return;const chunks=[];const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+      C.rec=rec;C.segT=Date.now();C.spoke=false;C.silT=0;const id=++C.seq;
+      rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+      rec.onstop=()=>{const spoke=rec._spoke;if(C&&!C.stopped)startSeg();if(spoke&&chunks.length)send(new Blob(chunks,{type:rec.mimeType||mime||'audio/mp4'}),id)};
+      rec.start()};
+    let floor=0.01;
+    C.iv=setInterval(()=>{if(!C||!C.rec||C.rec.state!=='recording')return;an.getFloatTimeDomainData(buf);let e=0;for(const x of buf)e+=x*x;const rms=Math.sqrt(e/buf.length);
+      const th=Math.max(0.012,floor*2.5);const now=Date.now();
+      if(rms>th){if(!C.spoke){C.spoke=true;C.rec._spoke=true;$('vMsg').textContent='ألقط صوتك…'}C.silT=0}
+      else{floor=floor*0.95+rms*0.05;if(C.spoke){if(!C.silT)C.silT=now;else if(now-C.silT>750)C.rec.stop()}}
+      if(now-C.segT>14000)C.rec.stop()},50);
+    startSeg();$('rMic').classList.add('mic');$('vMsg').textContent='المايكروفون شغّال، ابدأ القراءة…';
+  }).catch(()=>{ $('vMsg').textContent='ما تم السماح بالمايكروفون. فعّله من الإعدادات ← Safari ← المايكروفون.';$('vGo').classList.remove('hide')});
+}
+function send(blob,id){const ext=/mp4|aac|m4a/.test(blob.type)?'m4a':'webm';
+  const p=fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+oaKey()},body:(()=>{const f=new FormData();f.append('file',blob,'seg.'+ext);f.append('model','gpt-transcribe');f.append('language','ar');
+      if(V&&R&&R.raw){const ctx=R.raw.slice(Math.max(0,V.ptr-25),V.ptr).join(' ');if(ctx)f.append('prompt','تلاوة من القرآن الكريم: '+ctx)}return f})()})
+    .then(r=>r.ok?r.json():r.json().then(j=>{throw new Error((j&&j.error&&j.error.message)||r.status)}));
+  if(!C)return;
+  C.q=C.q.then(()=>p).then(j=>cHeard(j.text||'')).catch(e=>{if(V&&!V.err){$('vMsg').textContent='تعذّر تحويل الصوت: '+String(e.message||e).slice(0,120)}});}
+function cHeard(text){if(!V||V.err||!R||!R.words)return;
+  const heard=vHeard(text);if(!heard.length)return;
+  const r=match(V.ptr,heard,R.words);
+  if(r.bad&&r.k===heard.length-1&&heard.length>1)r.bad=false;
+  if(r.bad){V.ptr=r.ptr;V.err=true;cStop();
+    const g=document.querySelector('#mus .wd[data-i="'+V.ptr+'"]');if(g){S.mist[g.dataset.g]=1;document.querySelectorAll('#mus [data-g="'+g.dataset.g+'"]').forEach(x=>x.classList.add('x'));save()}
+    $('vMsg').innerHTML='توقف، فيه خطأ هنا. الكلمة الصحيحة: <b>'+esc(R.rawNext(V.ptr))+'</b><span class="heard">سمعتك تقول: '+esc(heard.slice(Math.max(0,r.k-1),r.k+2).join(' '))+'</span>';
+    $('vGo').classList.remove('hide');vPaint();return}
+  V.ptr=r.ptr;vPaint();
+  if(V.ptr>=R.words.length){cStop();$('vMsg').textContent='ما شاء الله، سمّعت الورد كامل.'}
+  else $('vMsg').innerHTML='صحيح حتى الآن ('+AR(V.ptr)+' من '+AR(R.words.length)+' كلمة)، كمّل…<span class="heard">'+esc(heard.slice(-4).join(' '))+'</span>'}
+$('rMic').onclick=()=>{if(oaKey()){if(C)return;if(V&&V.err)V.ptr++;cStart();return}if(!DIC){if(V&&V.err)V.ptr++;kStart();return}if(V&&!V.err&&DIC&&DIC.active())return;if(V&&V.err){V.ptr++;}vStart()};
+$('vGo').onclick=()=>{if(V&&V.err)V.ptr++;oaKey()?cStart():DIC?vStart():kStart()};
 $('vStop').onclick=vEnd;
 function setHide(on){$('rHide').setAttribute('aria-pressed',on);$('mus').classList.toggle('hidev',on);
   document.querySelectorAll('.ln .open').forEach(e=>e.classList.remove('open'));
