@@ -419,12 +419,20 @@ fetch('mushaf.json').then(r=>r.json()).then(d=>{PG=d.pg;SN=d.sn;MP=d.p;
 /* Web Speech (Safari/Chrome outside Claude) */
 function webSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
   let rec=null,on=false,want=false,FULL=[],ST=[];const emit=(a,x)=>a.forEach(f=>f(x));
-  const mk=()=>{rec=new SR();rec.lang='ar-SA';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+  const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const info=t=>emit(ST,{state:'info',text:t});
+  const mk=()=>{rec=new SR();rec.lang='ar-SA';rec.continuous=!iOS;rec.interimResults=true;rec.maxAlternatives=1;
+    rec.onaudiostart=()=>info('المايكروفون شغّال، ابدأ القراءة…');
+    rec.onspeechstart=()=>info('ألقط صوتك…');
+    rec.onnomatch=()=>info('سمعت صوت بس ما فهمت الكلام، ارفع صوتك شوي.');
     rec.onresult=e=>{const parts=[];for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript.trim();if(!t)continue;
         // iOS Safari repeats the whole transcript in each new result: keep the longest form
         const last=parts[parts.length-1];if(last&&t.startsWith(last))parts[parts.length-1]=t;else if(!(last&&last.startsWith(t)))parts.push(t)}
       emit(FULL,{text:parts.join(' ')})};
-    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;emit(ST,{state:'idle',reason:'not_granted'})}};
+    rec.onerror=e=>{const m={'not-allowed':'ما تم السماح بالمايكروفون أو التعرف على الكلام. فعّلهم من الإعدادات ← Safari ← المايكروفون، والإعدادات ← الخصوصية ← التعرف على الكلام.','service-not-allowed':'خدمة التعرف على الكلام مقفلة. فعّل الإملاء من الإعدادات ← عام ← لوحة المفاتيح ← تمكين الإملاء، وأضف لغة العربية للإملاء.','language-not-supported':'اللغة العربية غير مفعّلة للإملاء. أضف لوحة مفاتيح عربية وفعّل الإملاء.','network':'تحتاج اتصال إنترنت للتعرف على الكلام.','audio-capture':'ما قدرت أوصل للمايكروفون.'};
+      if(e.error==='no-speech'||e.error==='aborted')return;
+      info((m[e.error]||'صار خطأ في التعرف على الكلام')+' ('+e.error+')');
+      if(e.error!=='network'){want=false}};
     rec.onend=()=>{on=false;if(want){emit(ST,{state:'restart'});try{rec.start();on=true;return}catch(e){}}emit(ST,{state:'idle',reason:want?'upstream_error':'stopped'});want=false};};
   return{web:1,start(){want=true;if(!rec)mk();try{rec.start();on=true;emit(ST,{state:'listening'});return Promise.resolve()}catch(e){return Promise.reject({code:'upstream_error'})}},
     stop(){want=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()},active(){return on},
@@ -445,7 +453,7 @@ render();
 if(!S.juz.length)setTimeout(openSet,300);
 (async()=>{
   try{const d=await claude.use('downloads');dl=d||null}catch(e){}
-  try{DIC=(window.claude&&await claude.use('dictation'))||webSpeech();if(DIC&&DIC.web){DIC.onFull(({text})=>vFull(text));DIC.onState(({state})=>{if(state==='restart'&&V&&!V.err)V.base=V.ptr})}if(DIC){DIC.onPartial(({text})=>vOn(text,false));DIC.onFinal(({text})=>vOn(text,true));DIC.onState(({state,reason})=>{$('rMic').classList.toggle('mic',state==='listening');if(state==='idle'&&V&&!V.err&&V.ptr<(R&&R.words?R.words.length:0)){$('vMsg').textContent=reason==='hidden'?'توقف الاستماع لأنك طلعت من الصفحة.':'توقف الاستماع.';$('vGo').classList.remove('hide')}})}}catch(e){}
+  try{DIC=(window.claude&&await claude.use('dictation'))||webSpeech();if(DIC&&DIC.web){DIC.onFull(({text})=>vFull(text));DIC.onState(e=>{if(e.state==='restart'&&V&&!V.err)V.base=V.ptr;if(e.state==='info'&&V&&!V.err)$('vMsg').textContent=e.text})}if(DIC){DIC.onPartial(({text})=>vOn(text,false));DIC.onFinal(({text})=>vOn(text,true));DIC.onState(({state,reason})=>{if(state==='listening'||state==='idle')$('rMic').classList.toggle('mic',state==='listening');if(state==='idle'&&V&&!V.err&&V.ptr<(R&&R.words?R.words.length:0)){$('vMsg').textContent=reason==='hidden'?'توقف الاستماع لأنك طلعت من الصفحة.':'توقف الاستماع.';$('vGo').classList.remove('hide')}})}}catch(e){}
   try{
     const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)throw 0;
     const id=await user.id();const doc=db.doc('data/users/'+id+'/plan/state');
