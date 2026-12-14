@@ -615,7 +615,7 @@ function vFull(text){if(!V||V.err||!R||!R.words)return;
   if(V.ptr>=R.words.length){DIC.stop();$('vMsg').textContent='ما شاء الله، سمّعت الورد كامل.';$('vGo').classList.add('hide')}
   else $('vMsg').innerHTML='أسمعك… صحيح حتى الآن ('+AR(V.ptr)+' من '+AR(R.words.length)+' كلمة)<span class="heard">'+tail+'</span>'}
 /* boot */
-S=Object.assign({},DEF,load()||{});S.weak.forEach(w=>{if(!w.due)w.due=day();if(w.lvl==null)w.lvl=0});
+S=Object.assign({},DEF,load()||{});if(/^yt:/.test(S.rc||''))S.rc='sc:https://soundcloud.com/dr_aljuhaim';S.weak.forEach(w=>{if(!w.due)w.due=day();if(w.lvl==null)w.lvl=0});
 render();
 if(!S.juz.length)setTimeout(openSet,300);
 (async()=>{
