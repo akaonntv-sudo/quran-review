@@ -128,7 +128,7 @@ select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line)
 <div class="range" id="tRange">…</div>
 <div class="sub" id="tSub"></div>
 <div id="tAsk">
-<div class="btns"><button class="b main" id="go" style="flex:1;font-size:18px">ابدأ الورد</button></div>
+<div class="btns"><button class="b main" id="go" style="flex:1;font-size:18px">ابدأ الورد</button><button class="b hide" id="lsGo" style="font-size:17px;background:var(--main);color:#fff">استمع للورد</button></div>
 <div class="w m hide" id="tWeak" style="margin-top:10px"><span id="tWeakTxt"></span><button class="b sm main" data-wo="0">راجعها</button></div>
 <div class="w hide" id="tNew" style="margin-top:10px;border-inline-start-color:var(--main)"><span id="tNewTxt"></span><button class="b sm main" id="newGo">احفظها</button></div>
 <p class="note hide" id="tMut" style="margin:10px 0 0"></p>
@@ -183,7 +183,7 @@ select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line)
 <p class="note">تغيير الأجزاء يبدأ دورة جديدة، وسجلّك السابق يبقى.</p>
 </form></dialog>
 <section class="reader hide" id="reader" aria-label="قراءة الورد">
-<div class="rbar"><div class="in"><button id="rBack">رجوع</button><b id="rTitle"></b><button id="rHide" aria-pressed="false">إخفاء</button><button id="rMic" class="hide">سمّع بصوتك</button><button id="rPlay" class="hide">استمع</button><button id="rSm" aria-label="تصغير الخط">أ-</button><button id="rLg" aria-label="تكبير الخط">أ+</button></div></div>
+<div class="rbar"><div class="in"><button id="rBack">رجوع</button><b id="rTitle"></b><button id="rHide" aria-pressed="false">إخفاء</button><button id="rMic" class="hide">سمّع بصوتك</button><button id="rPlay" class="hide" style="background:var(--gold);color:#1a1405">استمع</button><button id="rSm" aria-label="تصغير الخط">أ-</button><button id="rLg" aria-label="تكبير الخط">أ+</button></div></div>
 <div class="rhint" id="rHint"></div>
 <div class="mus" id="mus"></div>
 <div class="vbar hide" id="vbar"><p id="vMsg"></p><textarea id="vIn" class="hide" rows="1" dir="rtl" placeholder="اضغط هنا ثم زر المايكروفون في الكيبورد" aria-label="نص التسميع"></textarea><button class="b main hide" id="vGo">كمّل التسميع</button><button class="b" id="vStop">إيقاف</button></div>
@@ -356,6 +356,7 @@ function openReader(from,to,weak,mode){
           return `<span class="${cl}" data-g="${g}">${ch}</span>`}).join(' ')+'</div>'}
       h+='</div></div>'}
     $('mus').innerHTML=h;fit();
+    if(R.autoplay){R.autoplay=0;$('rPlay').click()}
     loadWords().then(W=>{if(!R||R.from!==from)return;R.words=[];R.raw=[];for(let p=from;p<=to;p++){const ws=W[p-1].split(' ');R.raw.push(...ws);R.words.push(...ws.map(norm))}R.rawNext=i=>R.raw.slice(i,i+2).join(' ')}).catch(()=>{});
   }).catch(()=>{$('mus').innerHTML='<p class="ld">تعذّر تحميل خط المصحف. تأكد من الاتصال وحاول مرة ثانية.</p>'});
   $('rRate').classList.toggle('hide',!!weak||mode==='new');$('rWeak').classList.toggle('hide',!weak);$('rNew').classList.toggle('hide',mode!=='new');$('rPlay').classList.toggle('hide',!AUDIO);
@@ -525,6 +526,8 @@ function aNext(){const g=AQ.shift();if(!g){aStop();return}aMark(g);AU.src=aUrl(g
 function aPlay(gs){if(!AU)AU=new Audio();aStop();AQ=gs.slice();AU.onended=aNext;$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');aNext()}
 $('rPlay').onclick=()=>{if(AQ.length||(AU&&!AU.paused)){aStop();return}const gs=[...new Set([...document.querySelectorAll('#mus [data-g]')].map(x=>+x.dataset.g))];if(gs.length)aPlay(gs)};
 /* new memorization */
+if(AUDIO)$('lsGo').classList.remove('hide');
+$('lsGo').onclick=()=>{const c=chunk(S.pos);if(!c)return;if(!AU)AU=new Audio();AU.play().catch(()=>{});openReader(c.from,c.to);R.autoplay=1};
 $('newGo').onclick=()=>{const p=nextNew();if(p)openReader(p,p,null,'new')};
 $('nOk').onclick=()=>{const p=R.from,t=day();if(!S.newPages.includes(p))S.newPages.push(p);S.newLast=t;(S.log[t]=S.log[t]||[]).push({from:p,to:p,r:0,extra:1,nw:1});
   S.weak.push({from:p,to:p,r:2,lvl:0,due:day(addDays(new Date(),1)),nw:1});save();closeReader();toast('بارك الله فيك، بترجع لك بكرة للتثبيت')};
