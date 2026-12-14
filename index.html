@@ -174,7 +174,7 @@ select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line)
 <p class="note" style="margin:4px 0 0">الصفحة اللي تحفظها تدخل مع مراجعتك، وترجع لك للتثبيت بعد يوم ثم بعد أيام.</p>
 <div id="rcBox"><label style="display:block;margin-top:16px" for="rcSel">القارئ</label>
 <select id="rcSel" style="margin-top:6px;width:100%"><option value="Alafasy_128kbps">مشاري العفاسي</option><option value="Husary_128kbps">محمود خليل الحصري</option><option value="Minshawy_Murattal_128kbps">محمد صديق المنشاوي</option><option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد</option><option value="MaherAlMuaiqly128kbps">ماهر المعيقلي</option><option value="Abdurrahmaan_As-Sudais_192kbps">عبد الرحمن السديس</option>
-<optgroup label="قراء من الكويت"><option value="mq:259:https://cdn.mp3quran.net/audio/ahmad-nufais/r1/">أحمد النفيس</option><option value="mq:202:https://cdn.mp3quran.net/audio/abdullah-kandari/r1/">عبدالله الكندري</option><option value="mq:105:https://cdn.mp3quran.net/audio/muhammad-barrak/r1/">محمد البراك</option><option value="md:https://fra1.digitaloceanspaces.com/media.midad.com/resources/ar/recitations/50374/461763/">بدر العلي</option></optgroup></select>
+<optgroup label="قراء من الكويت"><option value="mq:259:https://cdn.mp3quran.net/audio/ahmad-nufais/r1/">أحمد النفيس</option><option value="mq:202:https://cdn.mp3quran.net/audio/abdullah-kandari/r1/">عبدالله الكندري</option><option value="mq:105:https://cdn.mp3quran.net/audio/muhammad-barrak/r1/">محمد البراك</option><option value="md:https://fra1.digitaloceanspaces.com/media.midad.com/resources/ar/recitations/50374/461763/">بدر العلي</option><option value="yt:خالد الجهيم">خالد الجهيم (يفتح يوتيوب)</option></optgroup></select>
 <p class="note" style="margin:4px 0 0">قراء الكويت يقرؤون السورة كاملة، فالتطبيق يقفز لأول آية في وردك. بدر العلي يبدأ من أول السورة.</p></div>
 <label style="display:block;margin-top:16px">أوقات التذكير</label>
 <div class="row" style="margin-top:6px"><input type="time" id="t1" value="05:30" aria-label="الوقت الأول"><input type="time" id="t2" value="" aria-label="الوقت الثاني (اختياري)"><span class="note">الثاني اختياري</span></div>
@@ -543,7 +543,7 @@ function fSeg(){const F=FS;if(!F)return;const sg=F.segs[F.i];if(!sg){aStop();ret
   AU.ontimeupdate=()=>{if(FS!==F||!sg.tm)return;const t=AU.currentTime;for(let a=sg.a1;a<=sg.a2;a++){const x=sg.tm[a];if(x&&t>=x[0]&&t<x[1]){const g=saToG(sg.s,a);if(g!==AG){AG=g;aMark(g)}break}}
     const e=sg.tm[sg.a2];if(e&&t>=e[1]-0.05){F.i++;fSeg()}};
   AU.onended=()=>{if(FS!==F)return;F.i++;fSeg()}}
-function aPlay(gs){if(isFull()){if(gs.length===1&&!/^mq:/.test(S.rc)){toast('هذا القارئ يقرأ السورة كاملة من أولها')}fPlay(gs);return}if(!AU)AU=new Audio();aStop();AQ=gs.slice();AU.onended=aNext;$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');aNext()}
+function aPlay(gs){if(/^yt:/.test(S.rc)){const [s]=gSA(gs[0]);window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(S.rc.slice(3)+' سورة '+SN[s-1]),'_blank');return}if(isFull()){if(gs.length===1&&!/^mq:/.test(S.rc)){toast('هذا القارئ يقرأ السورة كاملة من أولها')}fPlay(gs);return}if(!AU)AU=new Audio();aStop();AQ=gs.slice();AU.onended=aNext;$('rPlay').textContent='إيقاف';$('rPlay').setAttribute('aria-pressed','true');aNext()}
 $('rPlay').onclick=()=>{if(AQ.length||(AU&&!AU.paused)){aStop();return}const gs=[...new Set([...document.querySelectorAll('#mus [data-g]')].map(x=>+x.dataset.g))];if(gs.length)aPlay(gs)};
 /* new memorization */
 if(AUDIO)$('lsGo').classList.remove('hide');
