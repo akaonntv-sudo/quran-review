@@ -150,9 +150,9 @@ input[type=time],input[type=number]{font:inherit;font-size:16px;padding:8px 10px
 <p class="note" id="autoInfo" style="margin-top:4px"></p>
 <label style="display:block;margin-top:16px">أوقات التذكير</label>
 <div class="row" style="margin-top:6px"><input type="time" id="t1" value="05:30" aria-label="الوقت الأول"><input type="time" id="t2" value="" aria-label="الوقت الثاني (اختياري)"><span class="note">الثاني اختياري</span></div>
-<label style="display:block;margin-top:16px" for="oaKey">مفتاح OpenAI للتسميع بالصوت</label>
-<input type="password" id="oaKey" autocomplete="off" placeholder="sk-..." style="width:100%;margin-top:6px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px" dir="ltr">
-<p class="note" style="margin:4px 0 0">يُحفظ على جهازك فقط، ويُستخدم لإرسال صوتك لخدمة OpenAI لتحويله لنص. التكلفة تقريباً ٠٫٠٢ ريال لكل دقيقة تسميع.</p>
+<label style="display:block;margin-top:16px" for="oaKey">مفتاح التسميع بالصوت (Groq المجاني أو OpenAI)</label>
+<input type="password" id="oaKey" autocomplete="off" placeholder="gsk_..." style="width:100%;margin-top:6px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px" dir="ltr">
+<p class="note" style="margin:4px 0 0">يُحفظ على جهازك فقط، ويُستخدم لإرسال صوتك لتحويله لنص. مفتاح Groq (يبدأ بـ gsk_) مجاني، ومفتاح OpenAI (يبدأ بـ sk-) مدفوع.</p>
 <div class="btns"><button class="b main" id="save" value="ok">حفظ وابدأ</button><button class="b" value="cancel" id="cancel">إلغاء</button></div>
 <p class="note">تغيير الأجزاء يبدأ دورة جديدة، وسجلّك السابق يبقى.</p>
 </form></dialog>
@@ -413,7 +413,8 @@ function cStart(){
   }).catch(()=>{ $('vMsg').textContent='ما تم السماح بالمايكروفون. فعّله من الإعدادات ← Safari ← المايكروفون.';$('vGo').classList.remove('hide')});
 }
 function send(blob,id){const ext=/mp4|aac|m4a/.test(blob.type)?'m4a':'webm';
-  const p=fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+oaKey()},body:(()=>{const f=new FormData();f.append('file',blob,'seg.'+ext);f.append('model','gpt-transcribe');f.append('language','ar');
+  const groq=oaKey().startsWith('gsk_');
+  const p=fetch(groq?'https://api.groq.com/openai/v1/audio/transcriptions':'https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+oaKey()},body:(()=>{const f=new FormData();f.append('file',blob,'seg.'+ext);f.append('model',groq?'whisper-large-v3':'gpt-transcribe');f.append('temperature','0');f.append('language','ar');
       if(V&&R&&R.raw){const ctx=R.raw.slice(Math.max(0,V.ptr-25),V.ptr).join(' ');if(ctx)f.append('prompt','تلاوة من القرآن الكريم: '+ctx)}return f})()})
     .then(r=>r.ok?r.json():r.json().then(j=>{throw new Error((j&&j.error&&j.error.message)||r.status)}));
   if(!C)return;
