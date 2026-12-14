@@ -123,7 +123,7 @@ select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line)
 </head>
 <body>
 <header><div class="in">
-<div class="top"><h1>مراجعة القرآن</h1><button class="gear" id="openSet">الإعدادات</button></div>
+<div class="top"><h1>مراجعة القرآن</h1><div style="display:flex;gap:8px"><button class="gear" id="fxTop">الفهرس</button><button class="gear" id="openSet">الإعدادات</button></div></div>
 <div class="kpis"><div><b id="kStreak">٠</b><span>أيام متتالية</span></div><div><b id="kCycle">٠٪</b><span>من الدورة الحالية</span></div><div><b id="kRounds">٠</b><span>دورات مكتملة</span></div></div>
 </div></header>
 <main>
@@ -570,6 +570,7 @@ function fxPaint(){const q=($('fxQ').value||'').trim();$('fxS').setAttribute('ar
   else $('fxL').innerHTML=Array.from({length:30},(_,i)=>`<button data-fj="${i+1}"><span>الجزء ${AR(i+1)}</span><small>ص ${AR(JS[i])}</small></button>`).join('')}
 function readPages(a,b,jump){openReader(a,b,null,'read');R.jump=jump||0}
 $('fxOpen').onclick=()=>{fxPaint();$('fx').showModal()};
+$('fxTop').onclick=()=>$('fxOpen').click();
 $('fxX').onclick=()=>$('fx').close();
 $('fxS').onclick=()=>{fxMode='s';fxPaint()};$('fxJ').onclick=()=>{fxMode='j';fxPaint()};
 $('fxQ').oninput=fxPaint;
@@ -644,6 +645,9 @@ function vFull(text){if(!V||V.err||!R||!R.words)return;
   V.ptr=r.ptr;vPaint();
   if(V.ptr>=R.words.length){DIC.stop();$('vMsg').textContent='ما شاء الله، سمّعت الورد كامل.';$('vGo').classList.add('hide')}
   else $('vMsg').innerHTML='أسمعك… صحيح حتى الآن ('+AR(V.ptr)+' من '+AR(R.words.length)+' كلمة)<span class="heard">'+tail+'</span>'}
+/* auto-update when a newer version is deployed */
+const APPV='1797273476';
+fetch('index.html?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{if(t.includes("APPV='"))if(!t.includes("APPV='"+APPV+"'")){let last=0;try{last=+sessionStorage.getItem('qrv')||0}catch(e){}if(Date.now()-last>60000){try{sessionStorage.setItem('qrv',Date.now())}catch(e){}location.replace(location.pathname+'?v='+Date.now())}}}).catch(()=>{});
 /* boot */
 S=Object.assign({},DEF,load()||{});if(/^yt:/.test(S.rc||''))S.rc='sc:https://soundcloud.com/dr_aljuhaim';S.weak.forEach(w=>{if(!w.due)w.due=day();if(w.lvl==null)w.lvl=0});
 render();
